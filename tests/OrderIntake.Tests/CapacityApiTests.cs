@@ -98,6 +98,28 @@ public class CapacityApiTests : IAsyncLifetime
         Assert.False(parcel.GetProperty("available").GetBoolean());
     }
 
+    [Fact]
+    public async Task Board_page_shows_committed_against_capacity()
+    {
+        var response = await _client.GetAsync("/board?store=101&from=2026-11-23&days=5");
+        var html = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("3 / 3", html);       // 11-23 orders: full
+        Assert.Contains("10 / 12", html);     // 11-23 items
+        Assert.Contains("15 / 20", html);     // 11-27 Black Friday override
+        Assert.Contains("PARCEL blackout", html.Replace("\n", " ").Replace("  ", " ")); // 11-26
+        Assert.Contains("PARCEL 11:00 (staging 11:30)", html);
+    }
+
+    [Fact]
+    public async Task Board_page_reports_unknown_store()
+    {
+        var html = await _client.GetStringAsync("/board?store=999");
+
+        Assert.Contains("Store &#x27;999&#x27; is not configured.", html);
+    }
+
     [Theory]
     [InlineData("/stores/999/capacity/2026-11-23", HttpStatusCode.NotFound)]
     [InlineData("/stores/101/capacity/23-11-2026", HttpStatusCode.BadRequest)]

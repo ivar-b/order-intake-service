@@ -35,6 +35,6 @@ Decisions I made myself: SQLite as the store, keep `INVALID_ORDER`, separate wor
 - **Expected results were written first.** Each sample message's outcome was computed by hand from the rules
   (including Detroit DST on 10-30 vs 11-02) and encoded in the golden test before relying on the code.
 - **Tests that check the risky properties**: a concurrent test with 80 deliveries against a 3-order limit
-  (run 6 times, always exactly 3 accepted), the DST and exactly-at-cutoff tests, and precedence tests. 31 tests in total.
+  (run 6 times, always exactly 3 accepted), the DST and exactly-at-cutoff tests, and precedence tests. 33 tests in total.
 - **End-to-end runs**: the worker on the sample file (14 events in `decisions.jsonl`), a second run without
   reset (all 16 duplicates, no new events), and the API queried over HTTP while the worker was running.

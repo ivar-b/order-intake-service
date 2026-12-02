@@ -1,0 +1,156 @@
+@page "/board"
+@inject CapacityQueryService Query
+@inject CapacityCatalog Catalog
+
+<PageTitle>Store @Store capacity</PageTitle>
+
+<main>
+    <h1>Committed vs capacity</h1>
+    <p class="sub">What the intake service has accepted per ship date, against the resolved store capacity.</p>
+
+    @* Plain GET form: static server rendering, no JavaScript or circuit needed. *@
+    <form method="get" action="board">
+        <label>Store
+            <select name="store">
+                @foreach (var s in Catalog.Stores.OrderBy(s => s.StoreId))
+                {
+                    <option value="@s.StoreId" selected="@(s.StoreId == Store)">@s.StoreId (@s.TimeZone)</option>
+                }
+            </select>
+        </label>
+        <label>From
+            <input type="date" name="from" value="@FromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+        </label>
+        <label>Days
+            <input type="number" name="days" min="1" max="@MaxDays" value="@DayCount" style="width: 80px" />
+        </label>
+        <button type="submit">Show</button>
+    </form>
+
+    @if (_error is not null)
+    {
+        <p class="error">@_error</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr>
+                    <th>Ship date</th>
+                    <th>Capacity source</th>
+                    <th>Orders (committed / max)</th>
+                    <th>Items (committed / max)</th>
+                    <th>Carrier cutoffs (store local)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var day in _days)
+                {
+                    <tr>
+                        <td class="date">
+                            @day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                            <span class="dow">@day.Date.DayOfWeek.ToString()[..3]</span>
+                        </td>
+                        <td>
+                            <span class="tag @day.Capacity.Source">@SourceLabel(day.Capacity.Source)</span>
+                            @if (day.Capacity.Reason is not null)
+                            {
+                                <span class="reason">@day.Capacity.Reason</span>
+                            }
+                        </td>
+                        <td>@Meter(day.Committed.Orders, day.Capacity.MaxOrders)</td>
+                        <td>@Meter(day.Committed.Items, day.Capacity.MaxItems)</td>
+                        <td class="carriers">
+                            @foreach (var c in day.Carriers)
+                            {
+                                <div class="@(c.Available ? null : "off")">
+                                    @c.CarrierCode
+                                    @if (c.Available)
+                                    {
+                                        @($" {c.OrderCutoff.Local:HH:mm} (staging {c.StagingDeadline.Local:HH:mm})")
+                                    }
+                                    else
+                                    {
+                                        @(" blackout")
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="legend">
+            Bars turn amber at 80% and red when full. Cutoff = pickup start − fulfillment buffer;
+            the JSON for any row is at <code>/stores/@Store/capacity/{date}</code>.
+        </p>
+    }
+</main>
+
+@code {
+    private const int MaxDays = 31;
+
+    [SupplyParameterFromQuery(Name = "store")] public string? Store { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "days")] public int? Days { get; set; }
+
+    // Defaults cover the sample data (2026-11-22 .. 2026-11-30).
+    private DateOnly FromDate { get; set; } = new(2026, 11, 22);
+    private int DayCount { get; set; } = 9;
+
+    private readonly List<StoreCapacityView> _days = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store ??= Catalog.Stores.Select(s => s.StoreId).Order().First();
+        DayCount = Math.Clamp(Days ?? DayCount, 1, MaxDays);
+
+        if (!string.IsNullOrEmpty(From))
+        {
+            if (!DateOnly.TryParseExact(From, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                _error = $"'{From}' is not a date in yyyy-MM-dd format.";
+                return;
+            }
+
+            FromDate = parsed;
+        }
+
+        for (var i = 0; i < DayCount; i++)
+        {
+            var view = await Query.GetAsync(Store, FromDate.AddDays(i));
+            if (view is null)
+            {
+                _error = $"Store '{Store}' is not configured.";
+                return;
+            }
+
+            _days.Add(view);
+        }
+    }
+
+    private static string SourceLabel(string source) => source switch
+    {
+        "base" => "Base schedule",
+        "override" => "Override",
+        "shutOff" => "Shut off",
+        _ => "No schedule",
+    };
+
+    private static RenderFragment Meter(int committed, int max) => __builder =>
+    {
+        if (max == 0)
+        {
+            <span class="closed">@(committed > 0 ? $"{committed} / 0" : "closed")</span>
+            return;
+        }
+
+        var ratio = (double)committed / max;
+        var css = ratio >= 1 ? "fill full" : ratio >= 0.8 ? "fill warn" : "fill";
+        <div class="meter" title="@committed of @max">
+            <span class="nums">@committed / @max <small>(@Math.Max(0, max - committed) left)</small></span>
+            <div class="track"><div class="@css" style="width: @(Math.Min(100, ratio * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div></div>
+        </div>
+    };
+}

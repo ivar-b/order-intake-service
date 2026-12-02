@@ -10,7 +10,7 @@ routes to a store, keeps the committed load per store and ship date, publishes `
 src/OrderIntake.Domain          Pure rules: capacity resolution, carrier deadlines, order evaluation
 src/OrderIntake.Infrastructure  SQLite store, IntakeProcessor (idempotent, atomic), outbox + publisher, capacity query
 src/OrderIntake.Worker          BackgroundService that consumes data/order-messages.json concurrently
-src/OrderIntake.Api             ASP.NET Core read API
+src/OrderIntake.Api             ASP.NET Core read API + Blazor page (/board)
 tests/OrderIntake.Tests         Unit, persistence/concurrency and HTTP integration tests
 data/                           Provided capacity config and OMS messages (inputs, unchanged)
 ```
@@ -28,6 +28,7 @@ dotnet run --project src/OrderIntake.Worker -- --Intake:ResetDatabaseOnStart=tru
 # 2. Read API, in a second terminal
 dotnet run --project src/OrderIntake.Api
 # http://localhost:5118/stores/101/capacity/2026-11-23   (more examples in src/OrderIntake.Api/OrderIntake.Api.http)
+# http://localhost:5118/board                             (Blazor page: committed vs capacity)
 ```
 
 Outputs (all under `output/`, git-ignored):
@@ -47,7 +48,7 @@ as `Duplicate` and no new events are published, which demonstrates idempotency a
 dotnet test
 ```
 
-31 tests. The ones that guard the highest-risk rules:
+33 tests. The ones that guard the highest-risk rules:
 
 - **Concurrency:** 40 orders for one store/date, each delivered twice, all processed at once against a
   3-order limit: exactly 3 accepted, 40 duplicates, committed load equals the accepted orders.
@@ -80,6 +81,14 @@ dotnet test
 
 `source` is `base`, `override`, `shutOff`, or `none` (no base schedule effective yet). Unknown store → 404,
 malformed date → 400, both `application/problem+json`.
+
+### Blazor page
+
+`/board?store=101&from=2026-11-22&days=9` shows, for one store over a range of ship dates, committed versus
+capacity for both orders and items (bars turn amber at 80% and red when full), the capacity source and its
+reason (override, shut-off), and each carrier's cutoff and staging deadline in store-local time, or the
+blackout. It is rendered on the server with Blazor static SSR in the API process, uses the same
+`CapacityQueryService` as the JSON endpoint, and needs no JavaScript.
 
 ## Outcome of every message
 

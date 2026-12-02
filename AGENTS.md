@@ -9,7 +9,7 @@ so **never remove global.json**, and pin NuGet packages to **10.0.x** (`dotnet a
 ## Layout
 - `src/OrderIntake.Domain`: pure rules, no I/O. All business-rule changes start here, with unit tests.
 - `src/OrderIntake.Infrastructure`: SQLite (EF Core), `IntakeProcessor`, outbox, `CapacityQueryService`.
-- `src/OrderIntake.Worker`: consumes `data/order-messages.json`. `src/OrderIntake.Api`: read API.
+- `src/OrderIntake.Worker`: consumes `data/order-messages.json`. `src/OrderIntake.Api`: read API and the Blazor `/board` page (static SSR, `Components/`).
 - `tests/OrderIntake.Tests`: xUnit. `data/` holds the provided inputs: **do not edit**.
 
 ## Invariants (do not break)

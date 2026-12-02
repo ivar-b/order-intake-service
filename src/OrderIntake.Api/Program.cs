@@ -12,6 +12,7 @@ var options = (builder.Configuration.GetSection(IntakeOptions.Section).Get<Intak
 // Read side only: the API shares the SQLite file with the intake worker (WAL lets reads run alongside writes).
 builder.Services.AddIntakePersistence(options);
 builder.Services.AddProblemDetails();
+builder.Services.AddRazorComponents(); // Blazor static SSR for the /board page
 
 var app = builder.Build();
 
@@ -40,7 +41,10 @@ app.MapGet("/stores/{storeId}/capacity/{date}", async (
     })
     .WithName("GetStoreCapacity");
 
-app.MapGet("/", () => Results.Redirect("/stores/101/capacity/2026-11-23"));
+app.UseAntiforgery();
+app.MapRazorComponents<OrderIntake.Api.Components.App>();
+
+app.MapGet("/", () => Results.Redirect("/board"));
 
 app.Run();
 
