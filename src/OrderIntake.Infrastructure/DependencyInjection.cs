@@ -6,6 +6,7 @@ using OrderIntake.Infrastructure.Intake;
 using OrderIntake.Infrastructure.Json;
 using OrderIntake.Infrastructure.Persistence;
 using OrderIntake.Infrastructure.Publishing;
+using OrderIntake.Infrastructure.Queries;
 
 namespace OrderIntake.Infrastructure;
 
@@ -23,12 +24,29 @@ public sealed class IntakeOptions
 
     /// <summary>Number of partitions consumed in parallel.</summary>
     public int MaxConcurrency { get; set; } = 4;
+
+    /// <summary>Makes relative paths absolute against <paramref name="root"/>; absolute paths are kept.</summary>
+    public IntakeOptions ResolvePaths(string root)
+    {
+        CapacityConfigPath = Path.GetFullPath(CapacityConfigPath, root);
+        MessagesPath = Path.GetFullPath(MessagesPath, root);
+        DatabasePath = Path.GetFullPath(DatabasePath, root);
+        DecisionsPath = Path.GetFullPath(DecisionsPath, root);
+        return this;
+    }
+
+    /// <summary>
+    /// Hosts run from <c>src/&lt;Project&gt;</c>; relative paths in config are relative to the repository root
+    /// two levels up, so <c>dotnet run --project src/...</c> works from anywhere.
+    /// </summary>
+    public static string RepositoryRootFrom(string contentRootPath) =>
+        Path.GetFullPath(Path.Combine(contentRootPath, "..", ".."));
 }
 
 public static class DependencyInjection
 {
-    /// <summary>Registers persistence, the intake processor and decision publishing. Paths must be absolute.</summary>
-    public static IServiceCollection AddOrderIntake(this IServiceCollection services, IntakeOptions options)
+    /// <summary>Capacity configuration and the SQLite store. Shared by the intake worker and the read API.</summary>
+    public static IServiceCollection AddIntakePersistence(this IServiceCollection services, IntakeOptions options)
     {
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
@@ -41,7 +59,14 @@ public static class DependencyInjection
             DefaultTimeout = 30, // seconds to wait on SQLITE_BUSY while another writer holds the lock
         }.ToString();
         services.AddDbContextFactory<IntakeDbContext>(o => o.UseSqlite(connectionString));
+        services.AddSingleton<CapacityQueryService>();
+        return services;
+    }
 
+    /// <summary>The intake processor and decision publishing (outbox dispatcher runs as a hosted service).</summary>
+    public static IServiceCollection AddIntakeProcessing(this IServiceCollection services, IntakeOptions options)
+    {
+        services.AddIntakePersistence(options);
         services.AddSingleton<IntakeProcessor>();
         services.AddSingleton<OutboxSignal>();
         services.AddSingleton<IDecisionPublisher>(new JsonLinesFilePublisher(options.DecisionsPath));

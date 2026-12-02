@@ -13,8 +13,8 @@ namespace OrderIntake.Worker;
 /// Reads the OMS message file in arrival order and feeds it to <see cref="IntakeProcessor"/> concurrently.
 /// <para>
 /// Messages are partitioned by store (like Service Bus sessions keyed by storeId): partitions run in
-/// parallel, messages within a partition run in arrival order. Correctness does not depend on this â€”
-/// the processor is safe under any interleaving â€” but it makes competition for the last slot of a
+/// parallel, messages within a partition run in arrival order. Correctness does not depend on this
+/// (the processor is safe under any interleaving), but it makes competition for the last slot of a
 /// store/date resolve in arrival order, which is fair and reproducible.
 /// </para>
 /// </summary>
