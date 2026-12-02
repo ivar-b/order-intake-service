@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\OrderIntake.Infrastructure\OrderIntake.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
