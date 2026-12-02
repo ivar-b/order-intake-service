@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrderIntake.Domain/OrderIntake.Domain.csproj" />
+    <Project Path="src/OrderIntake.Infrastructure/OrderIntake.Infrastructure.csproj" />
+    <Project Path="src/OrderIntake.Worker/OrderIntake.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderIntake.Tests/OrderIntake.Tests.csproj" />
+  </Folder>
+</Solution>
