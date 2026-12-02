@@ -5,6 +5,7 @@ using OrderIntake.Infrastructure.Persistence;
 using OrderIntake.Infrastructure.Queries;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults(); // OpenTelemetry + health checks (used by the Aspire AppHost)
 
 var options = (builder.Configuration.GetSection(IntakeOptions.Section).Get<IntakeOptions>() ?? new IntakeOptions())
     .ResolvePaths(IntakeOptions.RepositoryRootFrom(builder.Environment.ContentRootPath));
@@ -19,6 +20,7 @@ var app = builder.Build();
 await DependencyInjection.InitializeDatabaseAsync(
     app.Services.GetRequiredService<IDbContextFactory<IntakeDbContext>>(), reset: false);
 
+app.MapDefaultEndpoints(); // /health and /alive (Development only)
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

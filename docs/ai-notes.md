@@ -10,6 +10,8 @@ Claude project conversation where I made the decisions. `AGENTS.md` is the agent
 3. "For the bad order I'll go with your recommendation. We keep the commits local for now" (keep `INVALID_ORDER`)
 4. "Let's start" (step 2, read API), then "keep it separated" (worker and API stay separate processes)
 5. "Yes start" (this README and the AI artifacts)
+6. "Build blazor page" (the optional `/board` page)
+7. "Can we add .NET aspire to have a single point of entry to start the application"
 
 Decisions I made myself: SQLite as the store, keep `INVALID_ORDER`, separate worker/API processes, local commits only.
 
@@ -28,6 +30,10 @@ Decisions I made myself: SQLite as the store, keep `INVALID_ORDER`, separate wor
 - **Corrupted text from a shell edit.** A PowerShell 5.1 `Get-Content | Set-Content` edit re-encoded a source
   file and turned em dashes in a comment into `â€”`. It slipped into one commit; I noticed it on re-reading the file and fixed it in the next one, after a grep for other mojibake found none;
   file edits now go through the editor tools.
+- **Vulnerable template version.** The Aspire AppHost template pinned Aspire 13.5.3. The build reported a
+  high-severity advisory (GHSA-f7vh-h5g3-7jrh), so it was moved to 13.6.5, which builds clean. An
+  attempt to drop the Aspire CLI bundle failed at startup, because the http launch profile requires
+  unsecured transport to be allowed. The template's bundle setting was restored, and it is the one verified.
 - **Judgment calls that the AI proposed and I had to decide**: whether invalid orders get a new reason code
   or are only dead-lettered, and whether the worker and API should be one process or two.
 

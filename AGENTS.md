@@ -10,6 +10,9 @@ so **never remove global.json**, and pin NuGet packages to **10.0.x** (`dotnet a
 - `src/OrderIntake.Domain`: pure rules, no I/O. All business-rule changes start here, with unit tests.
 - `src/OrderIntake.Infrastructure`: SQLite (EF Core), `IntakeProcessor`, outbox, `CapacityQueryService`.
 - `src/OrderIntake.Worker`: consumes `data/order-messages.json`. `src/OrderIntake.Api`: read API and the Blazor `/board` page (static SSR, `Components/`).
+- `src/OrderIntake.AppHost` (Aspire 13.6.x, CLI bundle) is the local entry point: `dotnet run --project src/OrderIntake.AppHost`.
+  `src/OrderIntake.ServiceDefaults`: OpenTelemetry and health checks, referenced by the Worker and the Api. Keep Aspire on 13.x
+  (newer major versions are not verified with net10 here). 13.5.3 had a high-severity advisory, so stay on at least 13.6.5.
 - `tests/OrderIntake.Tests`: xUnit. `data/` holds the provided inputs: **do not edit**.
 
 ## Invariants (do not break)

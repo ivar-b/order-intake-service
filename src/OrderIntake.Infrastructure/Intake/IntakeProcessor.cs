@@ -46,7 +46,29 @@ public sealed class IntakeProcessor(
     TimeProvider timeProvider,
     ILogger<IntakeProcessor> logger)
 {
+    /// <summary>Trace source for one span per message (shown in the Aspire dashboard).</summary>
+    public const string ActivitySourceName = "OrderIntake.Intake";
+
+    private static readonly System.Diagnostics.ActivitySource ActivitySource = new(ActivitySourceName);
+
     public async Task<ProcessingResult> ProcessAsync(OrderMessage message, CancellationToken ct = default)
+    {
+        using var activity = ActivitySource.StartActivity("ProcessOrderMessage");
+        activity?.SetTag("intake.message_id", message.MessageId);
+        activity?.SetTag("intake.order_id", message.OrderId);
+        activity?.SetTag("intake.version", message.Version);
+        activity?.SetTag("intake.store_id", message.Payload?.StoreId);
+
+        var result = await ProcessCoreAsync(message, ct);
+
+        activity?.SetTag("intake.outcome", result.Outcome.ToString());
+        activity?.SetTag("intake.reason_codes", string.Join(',', result.ReasonCodes));
+        logger.LogInformation("{MessageId} {OrderId} v{Version}: {Outcome} {ReasonCodes}",
+            result.MessageId, result.OrderId, result.Version, result.Outcome, string.Join(',', result.ReasonCodes));
+        return result;
+    }
+
+    private async Task<ProcessingResult> ProcessCoreAsync(OrderMessage message, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(message.MessageId) || string.IsNullOrWhiteSpace(message.OrderId))
         {

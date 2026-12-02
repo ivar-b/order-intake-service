@@ -75,16 +75,34 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Creates the schema and switches SQLite to WAL so API reads do not block the writer.</summary>
+    /// <summary>
+    /// Creates the schema and switches SQLite to WAL so API reads do not block the writer.
+    /// The worker and the API both call this, possibly at the same moment (the Aspire AppHost starts
+    /// them together); if both try to create the tables, the loser retries and finds them there.
+    /// </summary>
     public static async Task InitializeDatabaseAsync(IDbContextFactory<IntakeDbContext> factory, bool reset, CancellationToken ct = default)
     {
-        await using var db = await factory.CreateDbContextAsync(ct);
-        if (reset)
+        await using (var db = await factory.CreateDbContextAsync(ct))
         {
-            await db.Database.EnsureDeletedAsync(ct);
+            if (reset)
+            {
+                await db.Database.EnsureDeletedAsync(ct);
+            }
         }
 
-        await db.Database.EnsureCreatedAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await using var db = await factory.CreateDbContextAsync(ct);
+                await db.Database.EnsureCreatedAsync(ct);
+                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+                return;
+            }
+            catch (SqliteException) when (attempt < 5)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), ct);
+            }
+        }
     }
 }

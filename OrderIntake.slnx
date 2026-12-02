@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/OrderIntake.Api/OrderIntake.Api.csproj" />
+    <Project Path="src/OrderIntake.AppHost/OrderIntake.AppHost.csproj" />
     <Project Path="src/OrderIntake.Domain/OrderIntake.Domain.csproj" />
     <Project Path="src/OrderIntake.Infrastructure/OrderIntake.Infrastructure.csproj" />
+    <Project Path="src/OrderIntake.ServiceDefaults/OrderIntake.ServiceDefaults.csproj" />
     <Project Path="src/OrderIntake.Worker/OrderIntake.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">

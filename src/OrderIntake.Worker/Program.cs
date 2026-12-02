@@ -4,6 +4,7 @@ using OrderIntake.Infrastructure.Persistence;
 using OrderIntake.Worker;
 
 var builder = Host.CreateApplicationBuilder(args);
+builder.AddServiceDefaults(); // OpenTelemetry logs/traces/metrics to the Aspire dashboard when run from the AppHost
 
 var options = (builder.Configuration.GetSection(IntakeOptions.Section).Get<IntakeOptions>() ?? new IntakeOptions())
     .ResolvePaths(IntakeOptions.RepositoryRootFrom(builder.Environment.ContentRootPath));

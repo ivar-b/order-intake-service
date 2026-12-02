@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OrderIntake.Infrastructure\OrderIntake.Infrastructure.csproj" />
+    <ProjectReference Include="..\OrderIntake.ServiceDefaults\OrderIntake.ServiceDefaults.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

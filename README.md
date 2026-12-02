@@ -11,6 +11,8 @@ src/OrderIntake.Domain          Pure rules: capacity resolution, carrier deadlin
 src/OrderIntake.Infrastructure  SQLite store, IntakeProcessor (idempotent, atomic), outbox + publisher, capacity query
 src/OrderIntake.Worker          BackgroundService that consumes data/order-messages.json concurrently
 src/OrderIntake.Api             ASP.NET Core read API + Blazor page (/board)
+src/OrderIntake.AppHost         .NET Aspire AppHost: single entry point that starts worker + API with a dashboard
+src/OrderIntake.ServiceDefaults Aspire service defaults: OpenTelemetry (logs, traces, metrics) and health checks
 tests/OrderIntake.Tests         Unit, persistence/concurrency and HTTP integration tests
 data/                           Provided capacity config and OMS messages (inputs, unchanged)
 ```
@@ -20,6 +22,25 @@ data/                           Provided capacity config and OMS messages (input
 Prerequisite: .NET 10 SDK. `global.json` pins SDK `10.0.404` (`rollForward: latestFeature`), so a machine
 that also has a newer SDK still builds with .NET 10. SQLite needs no install (the native library ships
 in the NuGet package).
+
+### One command, with .NET Aspire (recommended)
+
+Also needs the [Aspire CLI](https://aka.ms/aspire/cli) (13.x) and a trusted HTTPS dev certificate
+(`dotnet dev-certs https --trust`).
+
+```powershell
+dotnet run --project src/OrderIntake.AppHost
+```
+
+The console prints the dashboard login link. The AppHost starts from a fresh database each time (pass
+`--ResetOnStart=false` to keep the previous one), then starts both services against the same SQLite file:
+
+- **intake-worker** processes `data/order-messages.json`. In **Traces** there is one span per message,
+  tagged with messageId, orderId, outcome and reason codes. **Structured logs** has one line per decision.
+- **capacity-api** is health-checked on `/health`. Its URLs in the dashboard open the Blazor board and a
+  sample JSON request.
+
+### Or run each service on its own
 
 ```powershell
 # 1. Intake: process all messages, then keep publishing decisions (Ctrl+C to stop)
@@ -158,7 +179,9 @@ Result: 6 accepted, 8 rejected, 1 duplicate, 1 stale; 14 decision events publish
   transactions, so the concurrency guarantees are actually exercised by the tests rather than mocked.
   An in-memory store would hide exactly the bugs this service needs to avoid.
 - **Worker and API are separate processes** sharing one database (WAL mode lets reads run during writes),
-  mirroring how they would be deployed.
+  mirroring how they would be deployed. The Aspire AppHost orchestrates them locally as one app and resets
+  the database before either service starts. Both services create the schema if it is missing, and if they
+  race to do so, the loser retries.
 
 ### Azure target architecture
 

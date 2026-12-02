@@ -1,0 +1,17 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <ItemGroup>
+    <ProjectReference Include="..\OrderIntake.Worker\OrderIntake.Worker.csproj" />
+    <ProjectReference Include="..\OrderIntake.Api\OrderIntake.Api.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+    <UserSecretsId>7b4e38cb-2b73-4881-8740-cb25faa032b0</UserSecretsId>
+  </PropertyGroup>
+
+</Project>
