@@ -1,0 +1,40 @@
+# AI usage notes
+
+## Setup
+The code was written with **Claude in Claude Code**, running on my machine in this repository and driven from a
+Claude project conversation where I made the decisions. `AGENTS.md` is the agent context file.
+
+## Key prompts (mine, in order)
+1. "I think we should go for the SQLite option. We need to run it locally. I just installed .NET 10 SDK, can you verify"
+2. "I moved the json files to the data folder as per instructions. I think we can start with step 1" (intake consumer)
+3. "For the bad order I'll go with your recommendation. We keep the commits local for now" (keep `INVALID_ORDER`)
+4. "Let's start" (step 2, read API), then "keep it separated" (worker and API stay separate processes)
+5. "Yes start" (this README and the AI artifacts)
+
+Decisions I made myself: SQLite as the store, keep `INVALID_ORDER`, separate worker/API processes, local commits only.
+
+## Where AI helped
+- Turning the business rules into a pure, testable domain layer, and enumerating the edge cases
+  (out-of-order versions, updates that move an order to another date, DST, exactly-at-cutoff).
+- The concurrency design: one `BEGIN IMMEDIATE` transaction per message, an idempotency ledger and a transactional outbox.
+- Working out the expected outcome of every sample message by hand *before* running the code, which became the golden test.
+- Drafting the design notes and the Azure mapping.
+
+## Where it was wrong or needed correcting
+- **Wrong SDK by default.** SDK 11 is also installed, so without a pin `dotnet new` would have created
+  net11.0 projects. This was caught during the environment check, and `global.json` was added before scaffolding.
+- **Incompatible package.** `dotnet add package Microsoft.EntityFrameworkCore.Sqlite` picked 11.0.0, which
+  only supports net11.0, and the restore failed. Fixed by pinning 10.0.15. Now noted in `AGENTS.md`.
+- **Corrupted text from a shell edit.** A PowerShell 5.1 `Get-Content | Set-Content` edit re-encoded a source
+  file and turned em dashes in a comment into `â€”`. It slipped into one commit; I noticed it on re-reading the file and fixed it in the next one, after a grep for other mojibake found none;
+  file edits now go through the editor tools.
+- **Judgment calls that the AI proposed and I had to decide**: whether invalid orders get a new reason code
+  or are only dead-lettered, and whether the worker and API should be one process or two.
+
+## How the output was verified
+- **Expected results were written first.** Each sample message's outcome was computed by hand from the rules
+  (including Detroit DST on 10-30 vs 11-02) and encoded in the golden test before relying on the code.
+- **Tests that check the risky properties**: a concurrent test with 80 deliveries against a 3-order limit
+  (run 6 times, always exactly 3 accepted), the DST and exactly-at-cutoff tests, and precedence tests. 31 tests in total.
+- **End-to-end runs**: the worker on the sample file (14 events in `decisions.jsonl`), a second run without
+  reset (all 16 duplicates, no new events), and the API queried over HTTP while the worker was running.
