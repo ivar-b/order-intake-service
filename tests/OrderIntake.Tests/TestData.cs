@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -50,7 +50,7 @@ internal sealed class IntakeFixture : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
-        services.AddOrderIntake(new IntakeOptions
+        services.AddIntakeProcessing(new IntakeOptions
         {
             CapacityConfigPath = configPath,
             DatabasePath = Path.Combine(_dir, "intake.db"),
@@ -66,7 +66,21 @@ internal sealed class IntakeFixture : IAsyncDisposable
         return fixture;
     }
 
+    public string DatabasePath => Path.Combine(_dir, "intake.db");
+
     public IntakeProcessor Processor => _services.GetRequiredService<IntakeProcessor>();
+
+    public Infrastructure.Queries.CapacityQueryService Query =>
+        _services.GetRequiredService<Infrastructure.Queries.CapacityQueryService>();
+
+    /// <summary>Processes the sample message file in arrival order.</summary>
+    public async Task ProcessSampleMessagesAsync()
+    {
+        foreach (var (message, _) in IntakeJson.LoadMessages(TestData.DataPath("order-messages.json")))
+        {
+            await Processor.ProcessAsync(message!);
+        }
+    }
 
     public IDbContextFactory<IntakeDbContext> DbFactory => _services.GetRequiredService<IDbContextFactory<IntakeDbContext>>();
 

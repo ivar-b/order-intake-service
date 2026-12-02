@@ -1,0 +1,25 @@
+@baseUrl = http://localhost:5118
+
+### Base schedule, fully committed (3/3 orders, 10/12 items after the sample run)
+GET {{baseUrl}}/stores/101/capacity/2026-11-23
+
+### DST: cutoff 11:00 EDT = 15:00Z
+GET {{baseUrl}}/stores/101/capacity/2026-10-30
+
+### Override (Black Friday)
+GET {{baseUrl}}/stores/101/capacity/2026-11-27
+
+### PARCEL blackout
+GET {{baseUrl}}/stores/101/capacity/2026-11-26
+
+### Shut-off beats override
+GET {{baseUrl}}/stores/245/capacity/2026-11-24
+
+### New base schedule effective 2026-11-30
+GET {{baseUrl}}/stores/245/capacity/2026-11-30
+
+### 404 unknown store
+GET {{baseUrl}}/stores/999/capacity/2026-11-23
+
+### 400 bad date
+GET {{baseUrl}}/stores/101/capacity/23-11-2026
