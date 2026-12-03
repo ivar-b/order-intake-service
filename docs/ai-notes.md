@@ -34,6 +34,13 @@ Decisions I made myself: SQLite as the store, keep `INVALID_ORDER`, separate wor
   high-severity advisory (GHSA-f7vh-h5g3-7jrh), so it was moved to 13.6.5, which builds clean. An
   attempt to drop the Aspire CLI bundle failed at startup, because the http launch profile requires
   unsecured transport to be allowed. The template's bundle setting was restored, and it is the one verified.
+- **Schema-creation race (found by me, under Aspire).** The first Aspire version let the worker and the API
+  each call EF's `EnsureCreated` at the same moment, with a retry when the call failed. The capacity API then
+  logged `Failed executing DbCommand ... CREATE TABLE "CommittedLoads"`. The retry also hid a real window where
+  one process could return before the other had finished creating the tables. Starting both processes
+  together on a fresh database reproduced the error 5 out of 5 times. The fix creates the whole schema in one
+  `BEGIN IMMEDIATE` transaction. After the fix the same check gave 0 out of 5, the Aspire dashboard showed no
+  errors, and a regression test (6 concurrent initializers, 10 rounds) was added.
 - **Judgment calls that the AI proposed and I had to decide**: whether invalid orders get a new reason code
   or are only dead-lettered, and whether the worker and API should be one process or two.
 

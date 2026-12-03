@@ -76,33 +76,46 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Creates the schema and switches SQLite to WAL so API reads do not block the writer.
-    /// The worker and the API both call this, possibly at the same moment (the Aspire AppHost starts
-    /// them together); if both try to create the tables, the loser retries and finds them there.
+    /// Creates the schema if it is missing and switches SQLite to WAL so API reads do not block the writer.
+    /// <para>
+    /// The worker and the API both call this, possibly at the same moment (the Aspire AppHost starts them
+    /// together). <c>EnsureCreated</c> is check-then-create without a lock, so two processes can both
+    /// decide to create the tables; one then fails with "table already exists", and the other can return
+    /// while the schema is still half-built. Instead, the whole schema is created in one
+    /// <c>BEGIN IMMEDIATE</c> transaction: the second process waits for the write lock, then sees the tables.
+    /// SQLite DDL is transactional, so the schema appears all at once or not at all.
+    /// </para>
     /// </summary>
     public static async Task InitializeDatabaseAsync(IDbContextFactory<IntakeDbContext> factory, bool reset, CancellationToken ct = default)
     {
-        await using (var db = await factory.CreateDbContextAsync(ct))
+        await using var db = await factory.CreateDbContextAsync(ct);
+        if (reset)
         {
-            if (reset)
-            {
-                await db.Database.EnsureDeletedAsync(ct);
-            }
+            await db.Database.EnsureDeletedAsync(ct);
         }
 
-        for (var attempt = 1; ; attempt++)
+        await db.Database.OpenConnectionAsync(ct);
+        try
         {
-            try
+            await using (var tx = await db.Database.BeginTransactionAsync(ct)) // BEGIN IMMEDIATE: waits for the write lock
             {
-                await using var db = await factory.CreateDbContextAsync(ct);
-                await db.Database.EnsureCreatedAsync(ct);
-                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
-                return;
+                var tables = await db.Database
+                    .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'ProcessedMessages'")
+                    .SingleAsync(ct);
+                if (tables == 0)
+                {
+                    await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript(), ct);
+                }
+
+                await tx.CommitAsync(ct);
             }
-            catch (SqliteException) when (attempt < 5)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), ct);
-            }
+
+            // Persistent per database file; a no-op once set. Must run outside a transaction.
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
         }
     }
 }

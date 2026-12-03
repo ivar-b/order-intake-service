@@ -180,8 +180,9 @@ Result: 6 accepted, 8 rejected, 1 duplicate, 1 stale; 14 decision events publish
   An in-memory store would hide exactly the bugs this service needs to avoid.
 - **Worker and API are separate processes** sharing one database (WAL mode lets reads run during writes),
   mirroring how they would be deployed. The Aspire AppHost orchestrates them locally as one app and resets
-  the database before either service starts. Both services create the schema if it is missing, and if they
-  race to do so, the loser retries.
+  the database before either service starts. Both services create the schema if it is missing. They do it
+  in one `BEGIN IMMEDIATE` transaction, so when both start at once, one creates the whole schema and the other
+  waits for the lock and finds it there.
 
 ### Azure target architecture
 
